@@ -53,11 +53,15 @@ def list_backup(archive: str | Path) -> list[BackupEntry]:
     archive = Path(archive).expanduser()
     entries: list[BackupEntry] = []
     seen: set[Path] = set()
+    seen_names: set[str] = set()
     total = 0
     with tarfile.open(archive, mode="r:*") as tar:
         for index, member in enumerate(tar):
             if index >= MAX_FILES:
                 raise ValueError(f"archive contains more than {MAX_FILES} entries")
+            if member.name in seen_names:
+                raise ValueError(f"duplicate archive member name: {member.name}")
+            seen_names.add(member.name)
             if not member.isfile():
                 continue
             destination = _safe_destination(member.name)
@@ -68,13 +72,13 @@ def list_backup(archive: str | Path) -> list[BackupEntry]:
             total += member.size
             if total > MAX_TOTAL_SIZE:
                 raise ValueError("supported files exceed the 1 GiB safety limit")
+            if destination in seen:
+                raise ValueError(f"multiple archive entries map to the same path: {destination}")
             resolved_home = home().resolve()
             try:
                 destination.resolve(strict=False).relative_to(resolved_home)
             except (OSError, ValueError) as exc:
                 raise ValueError(f"unsafe destination in archive: {member.name}") from exc
-            if destination in seen:
-                raise ValueError(f"multiple archive entries map to the same path: {destination}")
             seen.add(destination)
             entries.append(BackupEntry(member.name, destination, member.size, member.mode & 0o777))
     return entries
@@ -84,6 +88,8 @@ def _write_exclusive(archive: str | Path, entry: BackupEntry) -> None:
     archive_path = Path(archive).expanduser()
     with tarfile.open(archive_path, mode="r:*") as tar:
         member = tar.getmember(entry.name)
+        if not member.isfile() or member.size != entry.size:
+            raise ValueError(f"archive member changed or is not a regular file: {entry.name}")
         source = tar.extractfile(member)
         if source is None:
             raise ValueError(f"could not read archived file: {entry.name}")

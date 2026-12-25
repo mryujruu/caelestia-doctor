@@ -32,3 +32,9 @@ def test_parser_error_does_not_offer_rewrite_for_arbitrary_text(monkeypatch):
     result = shellcheck.check_command("if test x\n echo x")[0]
     assert result.status == FAIL
     assert not any("Suggested Fish form" in step for step in result.steps)
+
+
+def test_fish_suggestion_rejects_bash_array_command_substitution():
+    assert shellcheck.fish_assignment_suggestion('X=(rm -rf "$HOME")') is None
+    assert shellcheck.fish_assignment_suggestion('X=$(touch /tmp/marker)') is None
+    assert shellcheck.fish_assignment_suggestion('X="plain value"') == 'set X "plain value"'

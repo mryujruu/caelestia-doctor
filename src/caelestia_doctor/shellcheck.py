@@ -19,6 +19,10 @@ def fish_assignment_suggestion(command: str) -> str | None:
         if not match:
             continue
         indent, name, value = match.groups()
+        # Do not translate Bash arrays, command substitutions, redirections, or
+        # other shell syntax into Fish, where it could execute differently.
+        if any(char in value for char in "(){}[];|&<>`\n"):
+            continue
         lines[index] = f"{indent}set {name} {value}" if value else f"{indent}set {name} ''"
         changed = True
     return "\n".join(lines) if changed else None

@@ -1,7 +1,7 @@
 import pytest
 
 from caelestia_doctor import cli
-from caelestia_doctor.utils import FAIL, OK, WARN, Repair, Result
+from caelestia_doctor.utils import FAIL, INFO, OK, WARN, Repair, Result
 
 
 def _empty_file_result(path):
@@ -115,3 +115,27 @@ def test_report_goes_to_file(tmp_path, monkeypatch):
     assert cli.main(["report", "-o", str(target)]) == 0
     text = target.read_text()
     assert "Suggested fixes" in text and "```sh" in text
+
+
+def test_fix_all_does_not_repeat_a_persistent_repair(tmp_path, monkeypatch):
+    path = tmp_path / "stuck.json"
+    path.write_text("")
+    result = _empty_file_result(path)
+    attempts = []
+    monkeypatch.setattr(cli, "apply_repair", lambda repair: attempts.append(repair) or path)
+    monkeypatch.setattr(cli, "run_all", lambda: [result])
+    assert cli._repair([result], color=False, automatic=True) == 0
+    assert len(attempts) == 1
+
+
+def test_fix_all_ignores_repairs_on_info_results(tmp_path, monkeypatch):
+    path = tmp_path / "info.json"
+    path.write_text("")
+    repair = Repair(path, "must not run", lambda: path.write_text("changed"))
+    result = Result(path.name, INFO, "informational", repair=repair)
+    attempts = []
+    monkeypatch.setattr(cli, "apply_repair", lambda item: attempts.append(item) or path)
+    monkeypatch.setattr(cli, "run_all", lambda: [result])
+    assert cli._repair([result], color=False, automatic=True) == 0
+    assert attempts == []
+    assert path.read_text() == ""
