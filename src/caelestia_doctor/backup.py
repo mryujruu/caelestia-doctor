@@ -72,13 +72,13 @@ def list_backup(archive: str | Path) -> list[BackupEntry]:
             total += member.size
             if total > MAX_TOTAL_SIZE:
                 raise ValueError("supported files exceed the 1 GiB safety limit")
+            if destination in seen:
+                raise ValueError(f"multiple archive entries map to the same path: {destination}")
             resolved_home = home().resolve()
             try:
                 destination.resolve(strict=False).relative_to(resolved_home)
             except (OSError, ValueError) as exc:
                 raise ValueError(f"unsafe destination in archive: {member.name}") from exc
-            if destination in seen:
-                raise ValueError(f"multiple archive entries map to the same path: {destination}")
             seen.add(destination)
             entries.append(BackupEntry(member.name, destination, member.size, member.mode & 0o777))
     return entries
