@@ -1,7 +1,7 @@
 import pytest
 
 from caelestia_doctor import cli
-from caelestia_doctor.utils import FAIL, OK, WARN, Repair, Result
+from caelestia_doctor.utils import FAIL, INFO, OK, WARN, Repair, Result
 
 
 def _empty_file_result(path):
@@ -132,7 +132,7 @@ def test_fix_all_ignores_repairs_on_info_results(tmp_path, monkeypatch):
     path = tmp_path / "info.json"
     path.write_text("")
     repair = Repair(path, "must not run", lambda: path.write_text("changed"))
-    result = Result(path.name, "info", "informational", repair=repair)
+    result = Result(path.name, INFO, "informational", repair=repair)
     attempts = []
     monkeypatch.setattr(cli, "apply_repair", lambda item: attempts.append(item) or path)
     monkeypatch.setattr(cli, "run_all", lambda: [result])
