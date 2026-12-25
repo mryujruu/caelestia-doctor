@@ -75,10 +75,18 @@ def _repair(results: list[Result], color: bool, automatic: bool = False, dry_run
     if automatic:
         current = results
         applied = 0
+        attempted: set[tuple[str, str]] = set()
         while applied < 100:
-            candidate = next((r for r in current if r.repair is not None), None)
+            candidate = next((
+                r for r in current
+                if r.status in (FAIL, WARN)
+                and r.repair is not None
+                and (str(r.repair.path), r.repair.description) not in attempted
+            ), None)
             if candidate is None:
                 break
+            repair_key = (str(candidate.repair.path), candidate.repair.description)
+            attempted.add(repair_key)
             try:
                 backup = apply_repair(candidate.repair)
             except (OSError, ValueError) as e:
